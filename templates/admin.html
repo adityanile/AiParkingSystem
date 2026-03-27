@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Parking Admin Panel</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #242734;
+      --border: #2e3140;
+      --text: #e4e6ef;
+      --text-dim: #8b8fa3;
+      --accent: #6c5ce7;
+      --accent-light: #a29bfe;
+      --green: #00b894;
+      --green-bg: rgba(0, 184, 148, 0.12);
+      --red: #e17055;
+      --red-bg: rgba(225, 112, 85, 0.12);
+      --yellow: #fdcb6e;
+      --yellow-bg: rgba(253, 203, 110, 0.12);
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* --- Header --- */
+    .header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .header h1 {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+    }
+    .header h1 span { color: var(--accent-light); }
+    .header-stats {
+      display: flex;
+      gap: 24px;
+    }
+    .header-stat {
+      text-align: center;
+    }
+    .header-stat .value {
+      font-size: 22px;
+      font-weight: 700;
+    }
+    .header-stat .label {
+      font-size: 11px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .refresh-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.2s;
+    }
+    .refresh-btn:hover { background: var(--border); }
+    .refresh-btn.spinning { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* --- Layout --- */
+    .container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      padding: 24px 32px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    .full-width { grid-column: 1 / -1; }
+
+    /* --- Cards --- */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .card-header h2 {
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .card-badge {
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-weight: 500;
+    }
+    .badge-green { background: var(--green-bg); color: var(--green); }
+    .badge-red { background: var(--red-bg); color: var(--red); }
+    .badge-yellow { background: var(--yellow-bg); color: var(--yellow); }
+    .card-body { padding: 20px; }
+
+    /* --- Slot Grid --- */
+    .slot-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+      gap: 10px;
+    }
+    .slot-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .slot-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+    .slot-card.empty {
+      border-left: 3px solid var(--green);
+    }
+    .slot-card.occupied {
+      border-left: 3px solid var(--red);
+    }
+    .slot-id {
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .slot-status {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-top: 4px;
+    }
+    .slot-card.empty .slot-status { color: var(--green); }
+    .slot-card.occupied .slot-status { color: var(--red); }
+    .slot-vehicle {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 4px;
+      word-break: break-all;
+    }
+
+    /* --- Park Form --- */
+    .park-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .form-group label {
+      font-size: 12px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 500;
+    }
+    .form-row {
+      display: flex;
+      gap: 10px;
+    }
+    .form-row .form-group { flex: 1; }
+    input, select {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
+    }
+    input::placeholder { color: var(--text-dim); }
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: white;
+    }
+    .btn-primary:hover { background: var(--accent-light); }
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-danger {
+      background: var(--red-bg);
+      color: var(--red);
+      border: 1px solid rgba(225, 112, 85, 0.3);
+    }
+    .btn-danger:hover { background: rgba(225, 112, 85, 0.2); }
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+
+    /* --- Toast --- */
+    .toast-container {
+      position: fixed;
+      top: 80px;
+      right: 24px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .toast {
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      animation: slideIn 0.3s ease, fadeOut 0.3s ease 3s forwards;
+      max-width: 360px;
+    }
+    .toast-success { background: var(--green-bg); color: var(--green); border: 1px solid rgba(0,184,148,0.3); }
+    .toast-error { background: var(--red-bg); color: var(--red); border: 1px solid rgba(225,112,85,0.3); }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    @keyframes fadeOut { to { opacity: 0; transform: translateX(40px); } }
+
+    /* --- Table --- */
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    thead { position: sticky; top: 0; z-index: 1; }
+    th {
+      background: var(--surface2);
+      padding: 10px 16px;
+      text-align: left;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+    td {
+      padding: 10px 16px;
+      border-top: 1px solid var(--border);
+    }
+    tr:hover td { background: rgba(108, 92, 231, 0.04); }
+    .status-pill {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .status-active {
+      background: var(--green-bg);
+      color: var(--green);
+    }
+    .status-exited {
+      background: var(--surface2);
+      color: var(--text-dim);
+    }
+
+    /* --- Visualization --- */
+    .viz-wrap {
+      text-align: center;
+    }
+    .viz-wrap img {
+      max-width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .viz-timestamp {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 8px;
+    }
+
+    /* --- Modal --- */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      width: 400px;
+      max-width: 90vw;
+    }
+    .modal h3 {
+      font-size: 16px;
+      margin-bottom: 16px;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 20px;
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { background: var(--surface2); }
+
+    /* --- Tabs --- */
+    .tabs {
+      display: flex;
+      gap: 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab {
+      padding: 12px 20px;
+      font-size: 13px;
+      color: var(--text-dim);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+      background: none;
+      border-top: none;
+      border-left: none;
+      border-right: none;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active {
+      color: var(--accent-light);
+      border-bottom-color: var(--accent);
+    }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* --- Empty --- */
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: var(--text-dim);
+    }
+    .empty-state p { font-size: 14px; }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <h1><span>P</span> Parking Admin</h1>
+    <div class="header-stats">
+      <div class="header-stat">
+        <div class="value" id="stat-total">-</div>
+        <div class="label">Total</div>
+      </div>
+      <div class="header-stat">
+        <div class="value" style="color: var(--green)" id="stat-empty">-</div>
+        <div class="label">Empty</div>
+      </div>
+      <div class="header-stat">
+        <div class="value" style="color: var(--red)" id="stat-occupied">-</div>
+        <div class="label">Occupied</div>
+      </div>
+    </div>
+    <button class="refresh-btn" onclick="refreshAll()" id="refresh-btn">Refresh</button>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Main -->
+  <div class="container">
+
+    <!-- Slot Overview -->
+    <div class="card full-width">
+      <div class="card-header">
+        <h2>Parking Slots</h2>
+        <span class="card-badge badge-green" id="slot-summary">Loading...</span>
+      </div>
+      <div class="card-body">
+        <div class="slot-grid" id="slot-grid"></div>
+      </div>
+    </div>
+
+    <!-- Manual Park -->
+    <div class="card">
+      <div class="card-header">
+        <h2>Manual Park</h2>
+      </div>
+      <div class="card-body">
+        <form class="park-form" id="park-form" onsubmit="handlePark(event)">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Slot</label>
+              <select id="park-slot">
+                <option value="">Select slot...</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Vehicle Number</label>
+              <input type="text" id="park-vehicle" placeholder="MH12AB1234">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" id="park-btn">Park Vehicle</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Quick Free -->
+    <div class="card">
+      <div class="card-header">
+        <h2>Free a Slot</h2>
+      </div>
+      <div class="card-body">
+        <form class="park-form" id="free-form" onsubmit="handleFree(event)">
+          <div class="form-group">
+            <label>Occupied Slot</label>
+            <select id="free-slot">
+              <option value="">Select slot...</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-danger" id="free-btn">Free Slot</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Visualization -->
+    <div class="card">
+      <div class="card-header">
+        <h2>Lot Visualization</h2>
+        <button class="refresh-btn" onclick="refreshVisualization()" style="font-size:12px; padding:5px 12px;">Reload</button>
+      </div>
+      <div class="card-body">
+        <div class="viz-wrap">
+          <img id="viz-img" src="/visualize" alt="Parking lot visualization">
+          <div class="viz-timestamp" id="viz-time"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Logs -->
+    <div class="card">
+      <div class="card-header">
+        <h2>Parking Logs</h2>
+      </div>
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('active')">Active</button>
+        <button class="tab" onclick="switchTab('all')">All Logs</button>
+      </div>
+      <div id="tab-active" class="tab-content active">
+        <div class="table-wrap" id="active-table-wrap"></div>
+      </div>
+      <div id="tab-all" class="tab-content">
+        <div class="table-wrap" id="logs-table-wrap"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Free confirm modal -->
+  <div class="modal-overlay" id="free-modal">
+    <div class="modal">
+      <h3>Confirm Free Slot</h3>
+      <p id="free-modal-text">Are you sure?</p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeFreeModal()">Cancel</button>
+        <button class="btn btn-danger" id="free-modal-confirm">Free Slot</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const API = '';
+
+function toast(message, type = 'success') {
+  const el = document.createElement('div');
+  el.className = `toast toast-${type}`;
+  el.textContent = message;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(API + path, opts);
+  return { ok: res.ok, status: res.status, data: await res.json() };
+}
+
+// --- Data ---
+let slotsData = [];
+
+async function loadSlots() {
+  const { data } = await api('/slots');
+  slotsData = data.slots || [];
+
+  document.getElementById('stat-total').textContent = data.total;
+  document.getElementById('stat-empty').textContent = data.empty_count;
+  document.getElementById('stat-occupied').textContent = data.occupied_count;
+  document.getElementById('slot-summary').textContent = `${data.empty_count} available`;
+
+  renderSlotGrid();
+  populateDropdowns();
+}
+
+function renderSlotGrid() {
+  const grid = document.getElementById('slot-grid');
+  if (!slotsData.length) {
+    grid.innerHTML = '<div class="empty-state"><p>No slots configured. Run: python main.py init</p></div>';
+    return;
+  }
+  grid.innerHTML = slotsData.map(s => `
+    <div class="slot-card ${s.status}" onclick="slotAction(${s.id})" title="${s.vehicle_number || 'Empty'}">
+      <div class="slot-id">#${s.id}</div>
+      <div class="slot-status">${s.status}</div>
+      ${s.vehicle_number ? `<div class="slot-vehicle">${s.vehicle_number}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+function populateDropdowns() {
+  const parkSelect = document.getElementById('park-slot');
+  const freeSelect = document.getElementById('free-slot');
+
+  const empty = slotsData.filter(s => s.status === 'empty');
+  const occupied = slotsData.filter(s => s.status === 'occupied');
+
+  parkSelect.innerHTML = '<option value="">Select slot...</option>' +
+    empty.map(s => `<option value="${s.id}">Slot #${s.id}</option>`).join('');
+
+  freeSelect.innerHTML = '<option value="">Select slot...</option>' +
+    occupied.map(s => `<option value="${s.id}">Slot #${s.id} - ${s.vehicle_number}</option>`).join('');
+}
+
+function slotAction(id) {
+  const slot = slotsData.find(s => s.id === id);
+  if (!slot) return;
+  if (slot.status === 'empty') {
+    document.getElementById('park-slot').value = id;
+    document.getElementById('park-vehicle').focus();
+  } else {
+    document.getElementById('free-slot').value = id;
+  }
+}
+
+// --- Park ---
+async function handlePark(e) {
+  e.preventDefault();
+  const slotId = document.getElementById('park-slot').value;
+  const vehicle = document.getElementById('park-vehicle').value.trim();
+  if (!slotId || !vehicle) {
+    toast('Select a slot and enter vehicle number', 'error');
+    return;
+  }
+  const btn = document.getElementById('park-btn');
+  btn.disabled = true;
+  btn.textContent = 'Parking...';
+
+  const { ok, data } = await api(`/slots/${slotId}/park`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ vehicle_number: vehicle })
+  });
+
+  btn.disabled = false;
+  btn.textContent = 'Park Vehicle';
+
+  if (ok) {
+    toast(data.message);
+    document.getElementById('park-vehicle').value = '';
+    refreshAll();
+  } else {
+    toast(data.error || 'Failed to park', 'error');
+  }
+}
+
+// --- Free ---
+let pendingFreeSlot = null;
+
+async function handleFree(e) {
+  e.preventDefault();
+  const slotId = document.getElementById('free-slot').value;
+  if (!slotId || slotId === 'null') {
+    toast('Select a slot to free', 'error');
+    return;
+  }
+  const slot = slotsData.find(s => s.id === parseInt(slotId));
+  pendingFreeSlot = parseInt(slotId);
+  document.getElementById('free-modal-text').textContent =
+    `Free Slot #${slotId}${slot?.vehicle_number ? ` (${slot.vehicle_number})` : ''}?`;
+  document.getElementById('free-modal').classList.add('active');
+}
+
+function closeFreeModal() {
+  document.getElementById('free-modal').classList.remove('active');
+  pendingFreeSlot = null;
+}
+
+document.getElementById('free-modal-confirm').addEventListener('click', async () => {
+  if (!pendingFreeSlot || isNaN(pendingFreeSlot)) return;
+  const slotId = pendingFreeSlot;
+  closeFreeModal();
+
+  const { ok, data } = await api(`/slots/${slotId}/free`, { method: 'POST' });
+  if (ok) {
+    toast(data.message);
+    refreshAll();
+  } else {
+    toast(data.error || 'Failed to free', 'error');
+  }
+});
+
+// --- Logs ---
+async function loadActiveLogs() {
+  const { data } = await api('/logs/active');
+  const wrap = document.getElementById('active-table-wrap');
+  if (!data.active?.length) {
+    wrap.innerHTML = '<div class="empty-state"><p>No vehicles currently parked</p></div>';
+    return;
+  }
+  wrap.innerHTML = `<table>
+    <thead><tr><th>Slot</th><th>Vehicle</th><th>Entry Time</th><th>Action</th></tr></thead>
+    <tbody>${data.active.map(r => `<tr>
+      <td>#${r.slot_id}</td>
+      <td><strong>${r.vehicle_number}</strong></td>
+      <td>${formatTime(r.entry_time)}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="quickFree(${r.slot_id})">Free</button></td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+async function loadAllLogs() {
+  const { data } = await api('/logs');
+  const wrap = document.getElementById('logs-table-wrap');
+  if (!data.logs?.length) {
+    wrap.innerHTML = '<div class="empty-state"><p>No parking logs yet</p></div>';
+    return;
+  }
+  wrap.innerHTML = `<table>
+    <thead><tr><th>#</th><th>Slot</th><th>Vehicle</th><th>Entry</th><th>Exit</th><th>Status</th></tr></thead>
+    <tbody>${data.logs.map(r => `<tr>
+      <td>${r.id}</td>
+      <td>#${r.slot_id}</td>
+      <td><strong>${r.vehicle_number}</strong></td>
+      <td>${formatTime(r.entry_time)}</td>
+      <td>${r.exit_time ? formatTime(r.exit_time) : '-'}</td>
+      <td><span class="status-pill ${r.exit_time ? 'status-exited' : 'status-active'}">${r.exit_time ? 'Exited' : 'Active'}</span></td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+async function quickFree(slotId) {
+  const { ok, data } = await api(`/slots/${slotId}/free`, { method: 'POST' });
+  if (ok) {
+    toast(data.message);
+    refreshAll();
+  } else {
+    toast(data.error || 'Failed', 'error');
+  }
+}
+
+function formatTime(iso) {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  return d.toLocaleString('en-IN', {
+    day: '2-digit', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hour12: true
+  });
+}
+
+// --- Tabs ---
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById(`tab-${tab}`).classList.add('active');
+  if (tab === 'all') loadAllLogs();
+  else loadActiveLogs();
+}
+
+// --- Visualization ---
+function refreshVisualization() {
+  const img = document.getElementById('viz-img');
+  img.src = `/visualize?t=${Date.now()}`;
+  document.getElementById('viz-time').textContent = `Updated: ${new Date().toLocaleTimeString()}`;
+}
+
+// --- Refresh All ---
+async function refreshAll() {
+  const btn = document.getElementById('refresh-btn');
+  btn.textContent = 'Refreshing...';
+  await Promise.all([loadSlots(), loadActiveLogs(), loadAllLogs()]);
+  refreshVisualization();
+  btn.textContent = 'Refresh';
+}
+
+// --- Auto-refresh every 15s ---
+setInterval(refreshAll, 15000);
+
+// --- Init ---
+refreshAll();
+</script>
+</body>
+</html>
